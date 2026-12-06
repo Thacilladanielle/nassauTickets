@@ -1,57 +1,68 @@
-import { useState } from 'react'
-import { emitirSenha } from '../services/api.js'
-import Mensagem from '../components/Mensagem.jsx'
+import { useEffect, useState } from 'react'
+import { api } from '../services/api'
+import { TIPOS } from '../utils/tipos'
+import Aviso from '../components/Aviso'
+import SenhaCard from '../components/SenhaCard'
 
 const OPCOES = [
-  { tipo: 'SP', rotulo: 'Prioritária', detalhe: 'Idosos, gestantes e pessoas com deficiência' },
-  { tipo: 'SG', rotulo: 'Geral', detalhe: 'Atendimento geral' },
-  { tipo: 'SE', rotulo: 'Retirada de Exames', detalhe: 'Somente retirada de resultados' },
+  { tipo: 'SP', detalhe: 'Idosos, gestantes, lactantes e pessoas com deficiência' },
+  { tipo: 'SG', detalhe: 'Coleta de exames e demais atendimentos' },
+  { tipo: 'SE', detalhe: 'Retirada de resultados de exames' },
 ]
 
 export default function Totem() {
   const [senha, setSenha] = useState(null)
-  const [carregando, setCarregando] = useState(false)
-  const [erro, setErro] = useState('')
+  const [erro, setErro] = useState(null)
+  const [emitindo, setEmitindo] = useState(false)
+
+  // A senha some da tela depois de 15 segundos, para o próximo cliente.
+  useEffect(() => {
+    if (!senha) return
+    const id = setTimeout(() => setSenha(null), 15000)
+    return () => clearTimeout(id)
+  }, [senha])
 
   async function emitir(tipo) {
-    setCarregando(true)
-    setErro('')
+    setEmitindo(true)
+    setErro(null)
     try {
-      setSenha(await emitirSenha(tipo))
+      setSenha(await api.emitirSenha(tipo))
     } catch (e) {
       setSenha(null)
       setErro(e.message)
     } finally {
-      setCarregando(false)
+      setEmitindo(false)
     }
   }
 
   return (
     <section aria-labelledby="titulo-totem">
-      <h2 id="titulo-totem">Retire sua senha</h2>
+      <h1 id="titulo-totem">Retire sua senha</h1>
+      <p className="subtitulo">Escolha o tipo de atendimento e aguarde ser chamado no painel.</p>
 
-      <div className="opcoes">
-        {OPCOES.map((opcao) => (
+      {erro && <Aviso>{erro}</Aviso>}
+
+      <div className="totem-botoes">
+        {OPCOES.map(({ tipo, detalhe }) => (
           <button
-            key={opcao.tipo}
-            className={`botao-grande tipo-${opcao.tipo}`}
-            onClick={() => emitir(opcao.tipo)}
-            disabled={carregando}
+            key={tipo}
+            type="button"
+            className={`totem-botao ${TIPOS[tipo].classe}`}
+            onClick={() => emitir(tipo)}
+            disabled={emitindo}
           >
-            <strong>{opcao.rotulo}</strong>
-            <span>{opcao.detalhe}</span>
+            <span className="totem-botao-nome">{TIPOS[tipo].nome}</span>
+            <span className="totem-botao-detalhe">{detalhe}</span>
           </button>
         ))}
       </div>
 
-      {carregando && <Mensagem tipo="info">Emitindo senha...</Mensagem>}
-      {erro && <Mensagem tipo="erro">{erro}</Mensagem>}
-
       {senha && (
-        <div className="cartao-senha" role="status">
-          <p>Sua senha</p>
-          <p className="numero-senha">{senha.numero}</p>
-          <p>Aguarde ser chamado no painel.</p>
+        <div className="totem-resultado" role="status">
+          <h2>Sua senha</h2>
+          <SenhaCard numero={senha.numero} tipo={senha.tipo} destaque>
+            <p className="senha-ajuda">Guarde este número e aguarde a chamada no painel.</p>
+          </SenhaCard>
         </div>
       )}
     </section>

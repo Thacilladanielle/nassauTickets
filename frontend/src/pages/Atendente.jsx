@@ -1,136 +1,81 @@
 import { useEffect, useState } from 'react'
-import {
-  buscarFila,
-  buscarGuiches,
-  chamarNovamente,
-  chamarProxima,
-  finalizarAtendimento,
-  iniciarAtendimento,
-  marcarNaoCompareceu,
-} from '../services/api.js'
-import { falarChamada } from '../utils/audio.js'
-import Mensagem from '../components/Mensagem.jsx'
-
-const ROTULOS_ESTADO = {
-  CHAMADA: 'Chamada',
-  CHAMADA_NOVAMENTE: 'Chamada novamente',
-  EM_ATENDIMENTO: 'Em atendimento',
-}
+import { api } from '../services/api'
+import { usePolling } from '../hooks/usePolling'
+import { useAuth } from '../hooks/useAuth'
+import { falarChamada } from '../utils/audio'
+import { ler, gravar } from '../utils/armazenamento'
+import { TIPOS } from '../utils/tipos'
+import Aviso from '../components/Aviso'
+import SenhaCard from '../components/SenhaCard'
 
 export default function Atendente() {
+  const { usuario } = useAuth()
+  // O estado salvo é separado por usuário: cada atendente retoma o seu.
+  const chave = `nassau.atendente.${usuario.id}`
+  const [guicheId, setGuicheId] = useState(() => ler(chave)?.guicheId ?? '')
+  const [senha, setSenha] = useState(() => ler(chave)?.senha ?? null)
   const [guiches, setGuiches] = useState([])
-  const [guicheId, setGuicheId] = useState('')
-  const [atual, setAtual] = useState(null)
-  const [fila, setFila] = useState(null)
-  const [carregando, setCarregando] = useState(false)
-  const [erro, setErro] = useState('')
-  const [aviso, setAviso] = useState('')
+  const [erro, setErro] = useState(null)
+  const [aviso, setAviso] = useState(null)
+  const [ocupado, setOcupado] = useState(false)
+  const { dados: fila } = usePolling(api.fila, 3000)
 
   useEffect(() => {
-    buscarGuiches()
-      .then((lista) => {
-        setGuiches(lista)
-        if (lista.length > 0) setGuicheId(String(lista[0].id))
-      })
-      .catch((e) => setErro(e.message))
+    api.guiches().then(setGuiches).catch((e) => setErro(e.message))
   }, [])
 
   useEffect(() => {
-    let ativo = true
+    gravar(chave, { guicheId, senha })
+  }, [chave, guicheId, senha])
 
-    async function atualizar() {
-      try {
-        const dados = await buscarFila()
-        if (ativo) setFila(dados.aguardando)
-      } catch {
-        if (ativo) setFila(null)
-      }
-    }
-
-    atualizar()
-    const timer = setInterval(atualizar, 3000)
-    return () => {
-      ativo = false
-      clearInterval(timer)
-    }
-  }, [])
-
-  async function executar(acao) {
-    setCarregando(true)
-    setErro('')
-    setAviso('')
+  // Executa uma ação da API e atualiza a tela conforme o resultado.
+  async function executar(acao, { nova = false, falar = false, concluir = null } = {}) {
+    setOcupado(true)
+    setErro(null)
+    setAviso(null)
     try {
-      await acao()
+      const resultado = await acao()
+      if (falar) falarChamada(resultado)
+      if (concluir) {
+        setSenha(null)
+        setAviso(concluir(resultado))
+      } else {
+        setSenha((atual) => (nova ? resultado : { ...atual, ...resultado }))
+      }
     } catch (e) {
       setErro(e.message)
     } finally {
-      setCarregando(false)
+      setOcupado(false)
     }
   }
 
-  function aoChamarProxima() {
-    executar(async () => {
-      const resposta = await chamarProxima(Number(guicheId))
-      setAtual(resposta)
-      falarChamada({
-        tipo: resposta.tipo,
-        numero: resposta.numero,
-        guiche: resposta.guiche,
-        ultimaChamada: false,
-      })
+  const chamarProxima = () =>
+    executar(() => api.chamarProxima(Number(guicheId)), { nova: true, falar: true })
+  const chamarNovamente = () =>
+    executar(() => api.chamarNovamente(senha.id), { falar: true })
+  const iniciar = () => executar(() => api.iniciar(senha.id))
+  const finalizar = () =>
+    executar(() => api.finalizar(senha.id), {
+      concluir: (r) => `Atendimento da senha ${r.numero} finalizado.`,
     })
-  }
-
-  function aoChamarNovamente() {
-    executar(async () => {
-      const resposta = await chamarNovamente(atual.id)
-      setAtual((anterior) => ({ ...anterior, estado: resposta.estado }))
-      falarChamada({
-        tipo: resposta.tipo,
-        numero: resposta.numero,
-        guiche: resposta.guiche,
-        ultimaChamada: true,
-      })
+  const naoCompareceu = () =>
+    executar(() => api.naoCompareceu(senha.id), {
+      concluir: (r) => `Senha ${r.numero} registrada como não compareceu.`,
     })
-  }
-
-  function aoIniciar() {
-    executar(async () => {
-      const resposta = await iniciarAtendimento(atual.id)
-      setAtual((anterior) => ({ ...anterior, estado: resposta.estado }))
-    })
-  }
-
-  function aoNaoCompareceu() {
-    executar(async () => {
-      await marcarNaoCompareceu(atual.id)
-      setAviso(`Senha ${atual.numero} marcada como não compareceu.`)
-      setAtual(null)
-    })
-  }
-
-  function aoFinalizar() {
-    executar(async () => {
-      await finalizarAtendimento(atual.id)
-      setAviso(`Atendimento da senha ${atual.numero} finalizado.`)
-      setAtual(null)
-    })
-  }
-
-  const estado = atual?.estado
 
   return (
     <section aria-labelledby="titulo-atendente">
-      <h2 id="titulo-atendente">Tela do atendente</h2>
+      <h1 id="titulo-atendente">Atendimento</h1>
 
-      <div className="linha">
+      <div className="campo">
         <label htmlFor="guiche">Guichê</label>
         <select
           id="guiche"
           value={guicheId}
           onChange={(e) => setGuicheId(e.target.value)}
-          disabled={atual !== null}
+          disabled={Boolean(senha)}
         >
+          <option value="">Selecione o guichê</option>
           {guiches.map((g) => (
             <option key={g.id} value={g.id}>
               Guichê {g.numero}
@@ -139,45 +84,64 @@ export default function Atendente() {
         </select>
       </div>
 
-      <p className="fila">
-        {fila
-          ? `Aguardando: ${fila.SP} prioritárias, ${fila.SE} exames, ${fila.SG} gerais`
-          : 'Fila indisponível no momento.'}
-      </p>
+      {fila && (
+        <dl className="fila" aria-label="Senhas aguardando">
+          {Object.entries(fila.aguardando).map(([tipo, total]) => (
+            <div key={tipo} className={`fila-item ${TIPOS[tipo].classe}`}>
+              <dt>{TIPOS[tipo].nome}</dt>
+              <dd>{total}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
 
-      <div className="acoes">
-        <button onClick={aoChamarProxima} disabled={carregando || atual !== null || !guicheId}>
-          Chamar próxima
-        </button>
-        <button onClick={aoChamarNovamente} disabled={carregando || estado !== 'CHAMADA'}>
-          Chamar novamente
-        </button>
+      {erro && <Aviso>{erro}</Aviso>}
+      {aviso && <Aviso tipo="info">{aviso}</Aviso>}
+
+      {!senha && (
         <button
-          onClick={aoIniciar}
-          disabled={carregando || (estado !== 'CHAMADA' && estado !== 'CHAMADA_NOVAMENTE')}
+          type="button"
+          className="botao primario"
+          onClick={chamarProxima}
+          disabled={!guicheId || ocupado}
         >
-          Iniciar atendimento
+          Chamar próxima senha
         </button>
-        <button onClick={aoNaoCompareceu} disabled={carregando || estado !== 'CHAMADA_NOVAMENTE'}>
-          Não compareceu
-        </button>
-        <button onClick={aoFinalizar} disabled={carregando || estado !== 'EM_ATENDIMENTO'}>
-          Finalizar atendimento
-        </button>
-      </div>
+      )}
 
-      {carregando && <Mensagem tipo="info">Processando...</Mensagem>}
-      {erro && <Mensagem tipo="erro">{erro}</Mensagem>}
-      {aviso && <Mensagem tipo="info">{aviso}</Mensagem>}
+      {senha && (
+        <>
+          <SenhaCard numero={senha.numero} tipo={senha.tipo} destaque>
+            <p className="senha-ajuda">
+              {senha.estado === 'CHAMADA' && 'Chamada 1 de 2. Aguardando o cliente.'}
+              {senha.estado === 'CHAMADA_NOVAMENTE' && 'Chamada 2 de 2. Se o cliente não vier, registre.'}
+              {senha.estado === 'EM_ATENDIMENTO' && 'Em atendimento.'}
+            </p>
+          </SenhaCard>
 
-      {atual && (
-        <div className="cartao-senha" role="status">
-          <p>Senha em atendimento</p>
-          <p className="numero-senha">{atual.numero}</p>
-          <p>
-            Guichê {atual.guiche} - {ROTULOS_ESTADO[atual.estado] || atual.estado}
-          </p>
-        </div>
+          <div className="acoes">
+            {senha.estado === 'CHAMADA' && (
+              <button type="button" className="botao" onClick={chamarNovamente} disabled={ocupado}>
+                Chamar novamente
+              </button>
+            )}
+            {(senha.estado === 'CHAMADA' || senha.estado === 'CHAMADA_NOVAMENTE') && (
+              <button type="button" className="botao primario" onClick={iniciar} disabled={ocupado}>
+                Iniciar atendimento
+              </button>
+            )}
+            {senha.estado === 'CHAMADA_NOVAMENTE' && (
+              <button type="button" className="botao perigo" onClick={naoCompareceu} disabled={ocupado}>
+                Cliente não compareceu
+              </button>
+            )}
+            {senha.estado === 'EM_ATENDIMENTO' && (
+              <button type="button" className="botao primario" onClick={finalizar} disabled={ocupado}>
+                Finalizar atendimento
+              </button>
+            )}
+          </div>
+        </>
       )}
     </section>
   )

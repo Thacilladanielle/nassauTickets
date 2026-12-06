@@ -1,54 +1,89 @@
 import { useEffect, useState } from 'react'
-import Totem from './pages/Totem.jsx'
-import Painel from './pages/Painel.jsx'
-import Atendente from './pages/Atendente.jsx'
+import Totem from './pages/Totem'
+import Painel from './pages/Painel'
+import Atendente from './pages/Atendente'
+import Relatorios from './pages/Relatorios'
+import AuthProvider from './contexts/AuthProvider'
+import RotaProtegida from './components/RotaProtegida'
+import { useAuth } from './hooks/useAuth'
 
-const TELAS = {
-  totem: { rotulo: 'Totem', componente: Totem },
-  painel: { rotulo: 'Painel', componente: Painel },
-  atendente: { rotulo: 'Atendente', componente: Atendente },
+const AtendenteProtegido = () => (
+  <RotaProtegida>
+    <Atendente />
+  </RotaProtegida>
+)
+
+const RelatoriosProtegido = () => (
+  <RotaProtegida perfis={['GESTOR']}>
+    <Relatorios />
+  </RotaProtegida>
+)
+
+const PAGINAS = {
+  totem: { titulo: 'Totem', Componente: Totem },
+  painel: { titulo: 'Painel', Componente: Painel },
+  atendente: { titulo: 'Atendente', Componente: AtendenteProtegido },
+  relatorios: { titulo: 'Relatórios', Componente: RelatoriosProtegido, soGestor: true },
 }
 
-function telaDoHash() {
+// A tela é escolhida pelo endereço (#totem, #painel, #atendente, #relatorios),
+// assim o painel pode ficar aberto em outra janela ou monitor.
+function paginaDoEndereco() {
   const nome = window.location.hash.replace('#', '')
-  return TELAS[nome] ? nome : 'totem'
+  return PAGINAS[nome] ? nome : 'totem'
 }
 
-function App() {
-  const [tela, setTela] = useState(telaDoHash())
+function Estrutura() {
+  const { usuario, sair } = useAuth()
+  const [pagina, setPagina] = useState(paginaDoEndereco)
 
   useEffect(() => {
-    const aoMudar = () => setTela(telaDoHash())
-    window.addEventListener('hashchange', aoMudar)
-    return () => window.removeEventListener('hashchange', aoMudar)
+    const atualizar = () => setPagina(paginaDoEndereco())
+    window.addEventListener('hashchange', atualizar)
+    return () => window.removeEventListener('hashchange', atualizar)
   }, [])
 
-  const Pagina = TELAS[tela].componente
+  const { Componente } = PAGINAS[pagina]
 
   return (
-    <div className="container">
-      <header>
-        <h1>nassauTickets</h1>
-        <p>Controle de Atendimento - Laboratório de Análises Clínicas</p>
+    <>
+      <header className="topo">
+        <p className="marca">nassauTickets</p>
         <nav aria-label="Telas do sistema">
-          {Object.entries(TELAS).map(([nome, info]) => (
+          {Object.entries(PAGINAS)
+            .filter(([, { soGestor }]) => !soGestor || usuario?.perfil === 'GESTOR')
+            .map(([nome, { titulo }]) => (
             <a
               key={nome}
               href={`#${nome}`}
-              className={nome === tela ? 'ativo' : ''}
-              aria-current={nome === tela ? 'page' : undefined}
+              aria-current={nome === pagina ? 'page' : undefined}
             >
-              {info.rotulo}
+              {titulo}
             </a>
-          ))}
+            ))}
         </nav>
+        {usuario && (
+          <div className="topo-usuario">
+            <span>
+              {usuario.nome} ({usuario.perfil === 'GESTOR' ? 'gestor' : 'atendente'})
+            </span>
+            <button type="button" onClick={sair}>
+              Sair
+            </button>
+          </div>
+        )}
       </header>
-
-      <main>
-        <Pagina />
+      <main className="conteudo">
+        <Componente />
       </main>
-    </div>
+    </>
   )
 }
 
-export default App
+export default function App() {
+  return (
+    <AuthProvider>
+      <Estrutura />
+    </AuthProvider>
+  )
+}
