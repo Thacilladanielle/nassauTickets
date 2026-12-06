@@ -38,7 +38,7 @@ Organizar o atendimento do laboratório aplicando regras de prioridade, controle
 
 ### Justificativa técnica do backend
 
-[O grupo já tinha experiência com Python e Flask; o Flask permite montar uma API REST pequena e clara, com poucas dependências, o que facilita a leitura, os testes e a execução por outra pessoa; os dados trafegam em JSON e são consumidos pelo React.]
+O grupo já tinha experiência com Python e Flask; o Flask permite montar uma API REST pequena e clara, com poucas dependências, o que facilita a leitura, os testes e a execução por outra pessoa; os dados trafegam em JSON e são consumidos pelo React.
 
 ### Banco de dados
 
