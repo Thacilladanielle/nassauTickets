@@ -47,4 +47,87 @@ Organizar o atendimento do laboratório, aplicando regras de prioridade, control
 ### Regras principais
 - Ordem de atendimento: `[SP] → [SE|SG] → [SP] → [SE|SG]`
 - Numeração das senhas: `YYMMDD-PPSQ`
-- Expediente: das 7h às
+- Expediente: das 7h às 17h
+- Painel com as 5 últimas senhas chamadas
+- Senha não atendida após duas chamadas é considerada abandonada
+
+### Estados da senha
+EMITIDA → AGUARDANDO → CHAMADA → CHAMADA_NOVAMENTE → EM_ATENDIMENTO → ATENDIDA
+(ou NÃO_COMPARECEU)
+
+## Funcionalidades
+- Emissão de senha pelo totem
+- Fila de atendimento com regras de prioridade
+- Painel de chamadas
+- Chamar, iniciar, finalizar e chamar novamente um atendimento
+- Login do atendente e do gestor
+- Relatórios diário e mensal (inclui auditoria)
+- Áudio na chamada de senhas
+
+## Estrutura do repositório
+nassauTickets/
+├── backend/
+├── docs/
+│ ├── branding/
+│ ├── mer/
+│ ├── mockups/
+│ ├── models/uml/
+│ └── requirements/
+├── frontend/
+├── .gitignore
+├── LICENSE
+└── README.md
+
+## Instalação
+
+### Banco de dados
+Instale o MySQL 8.0 e crie o banco: [nome do banco]
+
+### Backend
+```bash
+cd backend
+python -m venv venv
+source venv/Scripts/activate
+pip install -r requirements.txt
+```
+
+### Frontend
+```bash
+cd frontend
+npm install
+```
+
+## Execução
+
+### Backend
+```bash
+cd backend
+python app.py
+```
+A API fica disponível em `http://127.0.0.1:5000`.
+
+### Frontend
+```bash
+cd frontend
+npm run dev
+```
+A interface fica disponível em `http://localhost:5173/`.
+
+## Configuração
+- Usuário, senha e nome do banco MySQL: [descrever onde são configurados]
+- Proxy do Vite para a API: [descrever, se houver]
+
+## Branches
+- `main`: versão estável, recebe o merge da `dev`.
+- `dev`: branch de desenvolvimento.
+
+Os códigos são enviados primeiro para a `dev` e depois integrados à `main` por merge.
+
+## Documentação
+Os artefatos ficam em `docs/`: branding, MER, mockups, diagramas UML e requisitos.
+
+## Vídeo de apresentação
+[Nome do arquivo do vídeo na raiz do repositório]
+
+## Licença
+Distribuído sob a licença MIT. Veja o arquivo `LICENSE`.
