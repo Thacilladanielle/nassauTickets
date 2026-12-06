@@ -1,0 +1,61 @@
+:root {
+  font-family: system-ui, Arial, sans-serif;
+  color: #1a1a1a;
+  background: #f4f6f8;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+
+.container { max-width: 760px; margin: 0 auto; padding: 24px 16px; }
+header h1 { margin: 0; }
+header p { margin: 4px 0 16px; color: #444; }
+
+nav { display: flex; gap: 8px; margin-bottom: 24px; }
+nav a {
+  padding: 10px 18px; border-radius: 8px; text-decoration: none;
+  background: #fff; color: #0b3d91; border: 2px solid #0b3d91; font-weight: 600;
+}
+nav a.ativo { background: #0b3d91; color: #fff; }
+a:focus-visible, button:focus-visible, select:focus-visible {
+  outline: 3px solid #ff9800; outline-offset: 2px;
+}
+
+.opcoes { display: grid; gap: 12px; }
+.botao-grande {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+  padding: 20px; font-size: 1.3rem; border: 0; border-radius: 12px;
+  color: #fff; cursor: pointer; text-align: left;
+}
+.botao-grande span { font-size: 0.95rem; opacity: 0.95; }
+.botao-grande:disabled { opacity: 0.6; cursor: not-allowed; }
+.tipo-SP { background: #b71c1c; }
+.tipo-SG { background: #0b3d91; }
+.tipo-SE { background: #1b5e20; }
+
+.cartao-senha {
+  margin-top: 20px; padding: 20px; background: #fff; text-align: center;
+  border: 2px solid #0b3d91; border-radius: 12px;
+}
+.numero-senha { font-size: 2rem; font-weight: 700; margin: 4px 0; letter-spacing: 1px; }
+
+.mensagem { margin: 16px 0; padding: 12px 16px; border-radius: 8px; }
+.mensagem-info { background: #e3f2fd; color: #0d47a1; }
+.mensagem-erro { background: #ffebee; color: #b71c1c; font-weight: 600; }
+
+.lista-painel { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.lista-painel li {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 14px 18px; background: #fff; border-radius: 10px; border: 1px solid #cfd8dc;
+}
+.lista-painel li.destaque { background: #0b3d91; color: #fff; }
+.lista-painel .guiche { font-size: 1.3rem; font-weight: 600; }
+
+.linha { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+select { padding: 8px; font-size: 1rem; }
+.fila { color: #333; }
+.acoes { display: flex; flex-wrap: wrap; gap: 10px; }
+.acoes button {
+  padding: 12px 16px; font-size: 1rem; border: 0; border-radius: 8px;
+  background: #0b3d91; color: #fff; cursor: pointer;
+}
+.acoes button:disabled { background: #9aa5b1; cursor: not-allowed; }
