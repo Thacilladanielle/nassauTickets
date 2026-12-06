@@ -27,22 +27,38 @@ Organizar o atendimento do laboratório aplicando regras de prioridade, controle
 - **Testador:** verifica o funcionamento, identifica problemas e valida as funcionalidades.
 
 ## Tecnologias utilizadas
+- **Frontend:** React 19 (Vite)
+- **Backend:** Python com Flask
+- **Banco de dados:** MySQL 8.0 (acesso pela biblioteca PyMySQL)
+- **Versionamento:** Git e GitHub
 
-| Camada | Tecnologia |
-|--------|------------|
-| Frontend | React 19 com Vite |
-| Backend | Python com Flask |
-| Banco de dados | SQLite (execução atual) e script MySQL 8.0 em `docs/mer/schema.sql` |
-| Autenticação | Token assinado (itsdangerous) e senhas com hash (werkzeug) |
-| Versionamento | Git e GitHub |
+### Justificativa técnica
+O backend foi desenvolvido em Python com Flask por ser leve, simples de organizar em rotas REST e já conhecido pelo grupo. O banco escolhido foi o MySQL 8.0, indicado pela infraestrutura do laboratório, que oferece transações e bloqueio de linha (`FOR UPDATE SKIP LOCKED`). Esses recursos garantem que dois atendentes não recebam a mesma senha quando chamam a próxima ao mesmo tempo.
 
-### Justificativa técnica do backend
+## Instalação
 
-O grupo já tinha experiência com Python e Flask; o Flask permite montar uma API REST pequena e clara, com poucas dependências, o que facilita a leitura, os testes e a execução por outra pessoa; os dados trafegam em JSON e são consumidos pelo React.
+### Banco de dados (MySQL 8.0)
+1. Instale o MySQL 8.0 e crie uma senha para o usuário root.
+2. Crie o banco e as tabelas:
+```bash
+mysql -u root -p < docs/mer/schema.sql
+```
 
-### Banco de dados
+### Backend
+```bash
+cd backend
+python -m venv venv
+source venv/Scripts/activate   # Linux/macOS: source venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+```
+Abra o arquivo `backend/.env` e preencha `DB_PASSWORD` com a senha do MySQL.
 
-O modelo (MER) e o script de criação das tabelas para MySQL 8.0 estão em `docs/mer/`. Na versão atual, o backend usa **SQLite**, que não exige instalar nada e segue as mesmas tabelas do modelo. A troca para MySQL exige apenas mudar a camada de conexão do `backend/app.py`.
+### Frontend
+```bash
+cd frontend
+npm install
+```
 
 ## Visão geral do sistema
 
@@ -194,15 +210,20 @@ Troque essas senhas em uso real.
 5. Entre como `gestor` e abra `#relatorios` para gerar o relatório do dia.
 
 ## Configuração
+O backend lê as configurações do arquivo `backend/.env` (modelo em `backend/.env.example`):
 
-Variáveis de ambiente do backend:
+| Variável | Descrição | Padrão |
+|----------|-----------|--------|
+| DB_HOST | Servidor do MySQL | 127.0.0.1 |
+| DB_PORT | Porta do MySQL | 3306 |
+| DB_USER | Usuário do MySQL | root |
+| DB_PASSWORD | Senha do MySQL | (sem padrão) |
+| DB_NAME | Nome do banco | nassau_tickets |
+| EXPEDIENTE_ATIVO | Valida o horário de 7h às 17h | true |
 
-| Variável | Padrão | Função |
-|----------|--------|--------|
-| `DB_PATH` | `backend/nassau_tickets.db` | Caminho do arquivo do banco SQLite |
-| `EXPEDIENTE_ATIVO` | `true` | Valida o horário das 7h às 17h |
-| `SECRET_KEY` | chave de desenvolvimento | Chave que assina os tokens de login |
+O arquivo `.env` não é enviado ao GitHub.
 
+O frontend usa um proxy do Vite: as chamadas feitas para `/api` são encaminhadas para `http://127.0.0.1:5000`. 
 O arquivo do banco é criado automaticamente na primeira execução, junto com 3 guichês e os usuários de teste. Ele não vai para o GitHub (`*.db` está no `.gitignore`).
 
 O frontend chama `/api/...`, e o Vite repassa a requisição para `http://127.0.0.1:5000` (configuração em `frontend/vite.config.js`).
